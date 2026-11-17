@@ -44,8 +44,8 @@ def _scan_to_dict(scan: Scan) -> dict:
 @router.post("/{account_id}")
 async def trigger_scan(
     account_id: str,
+    background_tasks: BackgroundTasks,
     include_prowler: bool = Query(False),
-    background_tasks: BackgroundTasks = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
     """Trigger a security scan for an account."""

@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -90,6 +91,15 @@ async def list_accounts(db: AsyncSession = Depends(get_db)) -> list[AccountRespo
 @router.post("/", status_code=201, response_model=AccountResponse)
 async def create_account(data: AccountCreate, db: AsyncSession = Depends(get_db)) -> AccountResponse:
     """Register a new AWS account for scanning."""
+    existing = await db.execute(
+        select(CloudAccount).where(CloudAccount.account_id == data.account_id)
+    )
+    if existing.scalar_one_or_none():
+        raise HTTPException(
+            status_code=409,
+            detail=f"AWS account {data.account_id} is already registered",
+        )
+
     external_id = f"cspm-ext-{uuid.uuid4().hex[:12]}"
     regions = [r.strip() for r in data.regions.split(",") if r.strip()]
 
@@ -103,7 +113,14 @@ async def create_account(data: AccountCreate, db: AsyncSession = Depends(get_db)
         status="pending",
     )
     db.add(account)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=f"AWS account {data.account_id} is already registered",
+        )
     await db.refresh(account)
 
     return _account_to_response(account)

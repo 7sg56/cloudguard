@@ -36,6 +36,10 @@ export function AddAccountForm({ onSubmit, onClose }: AddAccountFormProps) {
       setError("All fields are required.");
       return;
     }
+    if (!/^\d{12}$/.test(accountId)) {
+      setError("AWS Account ID must be exactly 12 digits.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
